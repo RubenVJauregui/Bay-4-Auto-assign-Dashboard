@@ -305,6 +305,10 @@ export interface GrazaCombinedDispatchData {
 // belong to KARAKA, LLC (ORG-585450) at DOCK57 and DOCK65, so the
 // GURUNANDA-only tally is 7 (RECEIVE 3, LOAD 4) on 7 doors.
 // =====================================================================
+export const bay4AllCustomerActiveTaskCount = 9;
+export const bay4AllCustomerActiveReceiveCount = 5;
+export const bay4AllCustomerActiveLoadCount = 4;
+
 export const doors: DoorRecord[] = [
   {
     door: "DOCK50",
