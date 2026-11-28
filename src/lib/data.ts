@@ -2,8 +2,8 @@
  * Bay 4 Assignments - Authoritative Operational Data
  * Valley View Warehouse (LT_F1), DOCK50-DOCK72
  *
- * DATA REFRESHED: 11/28 11:47:19 PT (live WISE / WMS-BAM APIs)
- *   Reference stamp 2026-11-28T11:47:19 America/Los_Angeles = 11/28 11:47:19 PT.
+ * DATA REFRESHED: 11/28 11:47:19a PT (live WISE / WMS-BAM APIs)
+ *   Reference stamp 2026-11-28T11:47:19 America/Los_Angeles = 11/28 11:47:19a PT.
  *   Every value below was re-read live in ONE pass against that reference. The 23 door
  *   rows, the active load/receive task sets, the two schedule denominators, the closed-task
  *   sets and the planned-order count all come from that single pass. Nothing here is carried
@@ -17,7 +17,7 @@
  *   src/lib/wms-loader.ts sends - come back as FACILITY-LOCAL (PT) wall-clock strings with no
  *   offset. Rendering them with another zone conversion shifts them a second time, so the
  *   values below are rendered VERBATIM as PT. Do NOT apply another zone shift.
- *   Durations are measured from task startTime to the 11/28 11:47:19 PT pull reference.
+ *   Durations are measured from task startTime to the 11/28 11:47:19a PT pull reference.
  *
  *   SOURCES USED AT THIS PULL:
  *     - POST /wms-bam/wms-location/search, body {exactlyNames:[DOCK50..DOCK72]}
@@ -148,7 +148,7 @@
  *     - Door occupancy duration: available where an active task has a startTime and has not
  *       ended - 7 tasks at this pull (DOCK51 68h29m, DOCK52 68h10m, DOCK53 65h18m, DOCK54 22h01m,
  *       DOCK57 25h34m, DOCK64 65h54m, DOCK65 77h26m), in door order, all measured to the
- *       11/28 11:47:19 PT reference. WMS has no occupancy-start field for task-less doors
+ *       11/28 11:47:19a PT reference. WMS has no occupancy-start field for task-less doors
  *       (14 of 23) or for the 1 NEW Bay-4 task with no startTime and the 1 stale task that
  *       already carries an endTime, so no duration is asserted for those.
  *
@@ -282,7 +282,7 @@ export interface GrazaCombinedDispatchData {
 
 
 // =====================================================================
-// DOOR UTILIZATION - DOCK50-DOCK72 (23 doors), live as of 11/28 11:47:19 PT
+// DOOR UTILIZATION - DOCK50-DOCK72 (23 doors), live as of 11/28 11:47:19a PT
 //
 // All 23 rows come from one /wms-bam/wms-location/search call
 // (exactlyNames DOCK50..DOCK72); every row is category DOCK, type DOCK,
@@ -647,10 +647,10 @@ export const facilityWideLoadsShipped = 0;
 // 14 of 23 doors carry no active task at this pull and 2 of the 9 active tasks have no
 // open-ended duration basis (1 NEW task with no startTime plus the 1 stale task that already
 // carries an endTime), so a duration exists for 7 tasks on 7 doors
-// (DOCK51 68h29m, DOCK52 68h10m, DOCK53 65h18m, DOCK54 22h01m, DOCK57 25h34m, DOCK64 65h54m, DOCK65 77h26m), all measured to the 11/28 11:47:19 PT reference.
+// (DOCK51 68h29m, DOCK52 68h10m, DOCK53 65h18m, DOCK54 22h01m, DOCK57 25h34m, DOCK64 65h54m, DOCK65 77h26m), all measured to the 11/28 11:47:19a PT reference.
 export const doorDurationsAvailable = true;
 
-// All Bay 4 active task records (DOCK50-DOCK72, 11/28 11:47:19 PT)
+// All Bay 4 active task records (DOCK50-DOCK72, 11/28 11:47:19a PT)
 // 9 tasks total: 4 LOAD + 5 RECEIVE (7 GURUNANDA + 2 KARAKA, LLC). 1 is a
 // data anomaly (TASK-5090739, an OCTOBER 2025 task still open). Nothing on the
 // "Guru live out / in assign to Arnulfo" stream has closed since 11/25, so the newest closed
