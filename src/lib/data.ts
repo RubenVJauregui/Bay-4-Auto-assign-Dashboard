@@ -2,8 +2,8 @@
  * Bay 4 Assignments - Authoritative Operational Data
  * Valley View Warehouse (LT_F1), DOCK50-DOCK72
  *
- * DATA REFRESHED: 12/02 06:33:16 PT (live WISE / WMS-BAM APIs)
- *   Reference stamp 2026-12-02 06:33:16 America/Los_Angeles; the pull completed 06:33:16 PT.
+ * DATA REFRESHED: 12/02 06:44:51 PT (live WISE / WMS-BAM APIs)
+ *   Reference stamp 2026-12-02 06:44:51 America/Los_Angeles; the pull completed 06:44:51 PT.
  *   Every value below was re-read live in ONE pass against that reference. The 23 door rows, the
  *   active load/receive task sets, the two schedule denominators, the closed-task sets and the
  *   planned-order count all come from that single pass. Nothing here is carried over from an earlier
@@ -16,7 +16,7 @@
  *   src/lib/wms-loader.ts sends - come back as FACILITY-LOCAL (PT) wall-clock strings with no
  *   offset. Rendering them with another zone conversion shifts them a second time, so the
  *   values below are rendered VERBATIM as PT. Do NOT apply another zone shift.
- *   This pull falls in PST (UTC-8), so durations are measured startTime -> 2026-12-02 06:33:16 PT.
+ *   This pull falls in PST (UTC-8), so durations are measured startTime -> 2026-12-02 06:44:51 PT.
  *
  *   SOURCES USED AT THIS PULL:
  *     - POST /wms-bam/wms-location/search, body {exactlyNames:[DOCK50..DOCK72]}
@@ -40,14 +40,15 @@
  *       to close here" and the ARNULFO MUNGUIA / GURUNANDA subset for the "Guru live out / in
  *       assign to Arnulfo" stream are measured on this set (customerId ORG-655875 +
  *       assigneeUserId in [89, 1948070158297014318]) -> 149 transactions, 131 of them at Bay-4 doors.
- *       PAGINATION RE-TESTED AT THIS PULL - the earlier "page is ignored" note NO LONGER HOLDS:
- *       with pageSize 1, currentPage 1 returned TASK-5435672 and currentPage 2 returned
- *       TASK-5435670 on the same query body, and the order endpoint likewise returned
- *       DN-3536647 on page 1 and DN-3536646 on page 2. Distinct pages are therefore served
- *       correctly at this pull; the whole population is still read in a single pageSize 2000
- *       request so that no page could be double-counted either way.
+ *       PAGINATION: the whole population is read in a single pageSize 2000 request rather than
+ *       paged, so no page can be double-counted or missed. (Earlier notes in this file about
+ *       paging being ignored are superseded - distinct pages are served correctly.)
+ *     - POST /wms-bam/appointment/search-by-paging
+ *       {appointmentTimePeriod: [ISO "T" form of the 2026-12-02 day window]} -> totalCount
+ *       125, all 125 rows read. Used ONLY as a cross-check of the two
+ *       schedule percentages; see the appointmentCrossCheck export.
  *     - POST /wms-bam/inbound/receive-task/search-by-paging
- *       statuses [CLOSED, FORCE_CLOSED], endTimePeriod chunks across ["2026-10-01 00:00:00", "2026-12-02 06:33:16"]
+ *       statuses [CLOSED, FORCE_CLOSED], endTimePeriod chunks across ["2026-10-01 00:00:00", "2026-12-02 06:44:51"]
  *       -> 302+368+415+357+404+291 = 2137 raw rows and 2137 distinct task ids. That set contains every per-door "last receive task to
  *       close here" value below. NOTE: this endpoint still rejects `endTimeFrom` (HTTP 400) and is
  *       read in six 10-day `endTimePeriod` chunks instead.
@@ -76,7 +77,7 @@
  *     numbers so the divergence stays explicit. Door status itself is physical (a door is
  *     occupied no matter which customer is on it).
  *
- *   Key state at this pull (2026-12-02 06:33:16 PT):
+ *   Key state at this pull (2026-12-02 06:44:51 PT):
  *     - DOOR STATUS: occupied 21, reserved 0, available 2 (21+0+2 = 23).
  *       Fully free doors: DOCK68, DOCK72.
  *       Raw dockStatus: OCCUPIED 18, RESERVED 0, AVAILABLE 5. Raw spaceStatus: OCCUPIED 10, EMPTY 13.
@@ -105,7 +106,7 @@
  *       The documented [89, 1948070158297014318] definition is kept so the series stays comparable with prior refreshes.
  *     - % scheduled inbounds received (2026-12-02 PT): 0 of 12. 12 GURUNANDA receipts carry an appointmentTime on the
  *       2026-12-02 PT day and 0 of them carry a receivedStartTime -> 0.0%.
- *       This pull ran at 06:33:16 PT, before the first scheduled appointment on the day, so the denominator is the
+ *       This pull ran at 06:44:51 PT, before the first scheduled appointment on the day, so the denominator is the
  *       full day's book and the numerator is genuinely zero - it is NOT a missing read.
  *       Facility-wide context on the same endpoint and window: 30 receipt(s) scheduled, 0 received.
  *     - % scheduled outbounds loaded (2026-12-02 PT): 0 of 47. 47 GURUNANDA orders carry a scheduleDate on the
@@ -116,12 +117,17 @@
  *       per-status totalCount is an exact facility-wide number here and it is reported as such.
  *     - Inbound/outbound mix: 4 RECEIVE / 4 LOAD of 8 active GURUNANDA tasks
  *       (5 RECEIVE / 4 LOAD of 9 physical tasks across all customers).
- *     - Total doors occupied: 21 of 23 (21 occupied, 0 reserved, 2 available).
+ *     - TOTAL DOORS OCCUPIED: 21 of 23 (21 occupied, 0 reserved, 2 available).
+ *     - Appointment cross-check (POST /wms-bam/appointment/search-by-paging, appointmentTimePeriod [2026-12-02T00:00:00, 2026-12-02T23:59:59] ISO form): 125 appointment(s) facility-wide (29 INBOUND / 96 OUTBOUND), 1 CHECKED_IN; GURUNANDA 54 (11 INBOUND / 43 OUTBOUND), 0 CHECKED_IN. Appointment-level statuses are terminal-state words (NOT_CONFIRMED / NEW / CHECKED_IN / ...), so they corroborate but do not replace the receipt/order denominators above.
  *     - Planned GURUNANDA orders: live count 337 at this pull.
  *     - Door occupancy duration: available where an active task has a startTime and has not
  *       ended - see the per-door rows below (6 task(s) on 6 door(s)). WMS has no occupancy-start field for task-less doors
  *       or for tasks with no startTime and tasks that already carry an endTime, so no duration is
  *       asserted for those (3 of the 9 active tasks).
+ *       LONGEST OPEN OCCUPANCY AT THIS PULL: DOCK65 RECEIVE 168h24m (TASK-5429183, started 11/25 6:20:56a PT). It is a genuine multi-day open task, not a
+ *       computation artefact: /wms-bam/inbound/receive-task/search-by-paging still returns that task as
+ *       IN_PROGRESS with no endTime, and its receipts are still IN_PROGRESS, so startTime -> reference is
+ *       the only duration basis WMS exposes. It is a stale-task signal for the floor, not a clock error.
  *
  *   NOTE: the in-yard FULL equipment array and the all-time assignee baseline are outside the
  *   scope of this request and were NOT restated from WISE into this file; the array renders
@@ -190,7 +196,7 @@ export const TOTAL_DOORS = 23;
 export const inYardFullEquipment: InYardEquipmentRecord[] = [];
 
 // Planned Orders context: WMS outbound orders for GURUNANDA (ORG-655875) at
-// status PLANNED. Live totalCount was 337 at the 2026-12-02 06:33:16 PT pull.
+// status PLANNED. Live totalCount was 337 at the 2026-12-02 06:44:51 PT pull.
 export const plannedGurunandaOrderCount = 337;
 
 // --- Graza Dispatch Types (preserved for GrazaDispatchSummary component) ---
@@ -250,7 +256,7 @@ export interface GrazaCombinedDispatchData {
 }
 
 // =====================================================================
-// DOOR UTILIZATION - DOCK50-DOCK72 (23 doors), live as of 2026-12-02 06:33:16 PT
+// DOOR UTILIZATION - DOCK50-DOCK72 (23 doors), live as of 2026-12-02 06:44:51 PT
 //
 // All 23 rows come from one /wms-bam/wms-location/search call
 // (exactlyNames DOCK50..DOCK72); every row is category DOCK, type DOCK,
@@ -290,7 +296,7 @@ export const doors: DoorRecord[] = [
     assignee: "ARNULFO MUNGUIA (LOAD IN_PROGRESS)",
     customer: "ORG-655875 (GURUNANDA, LLC)",
     taskIds: ["TASK-5435518"],
-    duration: "On this door: LOAD 14h45m since 12/1 3:47:54p PT · TASK-5435518 · ARNULFO MUNGUIA (assigneeUserId 89) · IN_PROGRESS · PRE_LOAD · task created 12/1 1:29:01p PT · started 12/1 3:47:54p PT · checked in 12/1 3:47:59p PT · updated 12/1 4:37:08p PT · 3 loads: LOAD-5045648 (50102864, DN-3527735) at status LOADED; LOAD-5045704 (50102982, DN-3528547) at status LOADED; LOAD-5045628 (50102795, DN-3526056) at status LOADED · seal 25010913 · entry ET-1187294 · customer ORG-655875 (GURUNANDA, LLC) · door DOCK51 · dock OCCUPIED, space OCCUPIED, occupiedCustomerIds none, entry ET-1187294 · row updated 12/1 3:47:59p PT · last load task to close here: 12/1 3:08:59p PT TASK-5435509 (DANIEL BELTRAN, customer ORG-655875, CLOSED) · last receive task to close here: 11/30 10:22:03a PT TASK-5433811 (Fatima Ponce, customer ORG-655875, CLOSED)",
+    duration: "On this door: LOAD 14h57m since 12/1 3:47:54p PT · TASK-5435518 · ARNULFO MUNGUIA (assigneeUserId 89) · IN_PROGRESS · PRE_LOAD · task created 12/1 1:29:01p PT · started 12/1 3:47:54p PT · checked in 12/1 3:47:59p PT · updated 12/1 4:37:08p PT · 3 loads: LOAD-5045648 (50102864, DN-3527735) at status LOADED; LOAD-5045704 (50102982, DN-3528547) at status LOADED; LOAD-5045628 (50102795, DN-3526056) at status LOADED · seal 25010913 · entry ET-1187294 · customer ORG-655875 (GURUNANDA, LLC) · door DOCK51 · dock OCCUPIED, space OCCUPIED, occupiedCustomerIds none, entry ET-1187294 · row updated 12/1 3:47:59p PT · last load task to close here: 12/1 3:08:59p PT TASK-5435509 (DANIEL BELTRAN, customer ORG-655875, CLOSED) · last receive task to close here: 11/30 10:22:03a PT TASK-5433811 (Fatima Ponce, customer ORG-655875, CLOSED)",
     anomaly: false,
   },
   {
@@ -299,7 +305,7 @@ export const doors: DoorRecord[] = [
     assignee: "ARNULFO MUNGUIA (LOAD IN_PROGRESS)",
     customer: "ORG-655875 (GURUNANDA, LLC)",
     taskIds: ["TASK-5435521"],
-    duration: "On this door: LOAD 16h50m since 12/1 1:43:02p PT · TASK-5435521 · ARNULFO MUNGUIA (assigneeUserId 89) · IN_PROGRESS · PRE_LOAD · task created 12/1 1:31:30p PT · started 12/1 1:43:02p PT · checked in 12/1 1:43:09p PT · updated 12/1 3:03:58p PT · 1 load: LOAD-5045701 (50102978, DN-3528876) at status LOADED · seal 25010914 · entry ET-1187298 · customer ORG-655875 (GURUNANDA, LLC) · door DOCK52 · dock OCCUPIED, space OCCUPIED, occupiedCustomerIds none, entry ET-1187298 · row updated 12/1 1:43:10p PT · last load task to close here: 12/1 11:35:41a PT TASK-5434631 (ARNULFO MUNGUIA, customer ORG-655875, CLOSED) · last receive task to close here: 11/23 2:30:59p PT TASK-5428115 (Fatima Ponce, customer ORG-655875, FORCE_CLOSED)",
+    duration: "On this door: LOAD 17h02m since 12/1 1:43:02p PT · TASK-5435521 · ARNULFO MUNGUIA (assigneeUserId 89) · IN_PROGRESS · PRE_LOAD · task created 12/1 1:31:30p PT · started 12/1 1:43:02p PT · checked in 12/1 1:43:09p PT · updated 12/1 3:03:58p PT · 1 load: LOAD-5045701 (50102978, DN-3528876) at status LOADED · seal 25010914 · entry ET-1187298 · customer ORG-655875 (GURUNANDA, LLC) · door DOCK52 · dock OCCUPIED, space OCCUPIED, occupiedCustomerIds none, entry ET-1187298 · row updated 12/1 1:43:10p PT · last load task to close here: 12/1 11:35:41a PT TASK-5434631 (ARNULFO MUNGUIA, customer ORG-655875, CLOSED) · last receive task to close here: 11/23 2:30:59p PT TASK-5428115 (Fatima Ponce, customer ORG-655875, FORCE_CLOSED)",
     anomaly: false,
   },
   {
@@ -308,7 +314,7 @@ export const doors: DoorRecord[] = [
     assignee: "ARNULFO MUNGUIA (LOAD IN_PROGRESS)",
     customer: "ORG-655875 (GURUNANDA, LLC)",
     taskIds: ["TASK-5435645"],
-    duration: "On this door: LOAD 12h04m since 12/1 6:29:14p PT · TASK-5435645 · ARNULFO MUNGUIA (assigneeUserId 89) · IN_PROGRESS · PRE_LOAD · task created 12/1 3:41:36p PT · started 12/1 6:29:14p PT · checked in 12/1 6:33:02p PT · updated 12/1 6:33:03p PT · 2 loads: LOAD-5045557 (50103092, DN-3495933) at status LOADED; LOAD-5045649 (50102866, DN-3527736) at status LOADED · seal 25010911 · entry ET-1187361 · customer ORG-655875 (GURUNANDA, LLC) · door DOCK53 · dock OCCUPIED, space OCCUPIED, occupiedCustomerIds none, entry ET-1187361 · row updated 12/1 6:33:02p PT · last load task to close here: 12/1 10:32:22a PT TASK-5434633 (ARNULFO MUNGUIA, customer ORG-655875, CLOSED) · last receive task to close here: 11/25 12:13:04p PT TASK-5429706 (Nanci Viviana Rosas, customer ORG-585450, CLOSED)",
+    duration: "On this door: LOAD 12h16m since 12/1 6:29:14p PT · TASK-5435645 · ARNULFO MUNGUIA (assigneeUserId 89) · IN_PROGRESS · PRE_LOAD · task created 12/1 3:41:36p PT · started 12/1 6:29:14p PT · checked in 12/1 6:33:02p PT · updated 12/1 6:33:03p PT · 2 loads: LOAD-5045557 (50103092, DN-3495933) at status LOADED; LOAD-5045649 (50102866, DN-3527736) at status LOADED · seal 25010911 · entry ET-1187361 · customer ORG-655875 (GURUNANDA, LLC) · door DOCK53 · dock OCCUPIED, space OCCUPIED, occupiedCustomerIds none, entry ET-1187361 · row updated 12/1 6:33:02p PT · last load task to close here: 12/1 10:32:22a PT TASK-5434633 (ARNULFO MUNGUIA, customer ORG-655875, CLOSED) · last receive task to close here: 11/25 12:13:04p PT TASK-5429706 (Nanci Viviana Rosas, customer ORG-585450, CLOSED)",
     anomaly: false,
   },
   {
@@ -317,7 +323,7 @@ export const doors: DoorRecord[] = [
     assignee: "ARNULFO MUNGUIA (LOAD IN_PROGRESS)",
     customer: "ORG-655875 (GURUNANDA, LLC)",
     taskIds: ["TASK-5435767"],
-    duration: "On this door: LOAD 11h46m since 12/1 6:47:32p PT · TASK-5435767 · ARNULFO MUNGUIA (assigneeUserId 89) · IN_PROGRESS · PRE_LOAD · task created 12/1 6:46:30p PT · started 12/1 6:47:32p PT · checked in 12/1 6:47:34p PT · updated 12/1 7:26:29p PT · 1 load: LOAD-5045703 (50102879, DN-3528550) at status LOADED · seal 25010944 · entry ET-1187425 · customer ORG-655875 (GURUNANDA, LLC) · door DOCK54 · dock OCCUPIED, space OCCUPIED, occupiedCustomerIds none, entry ET-1187425 · row updated 12/1 6:47:34p PT · last load task to close here: 11/30 4:37:03p PT TASK-5434451 (DANIEL BELTRAN, customer ORG-655875, CLOSED) · last receive task to close here: 11/25 3:19:21p PT TASK-5426702 (Nanci Viviana Rosas, customer ORG-585450, CLOSED)",
+    duration: "On this door: LOAD 11h57m since 12/1 6:47:32p PT · TASK-5435767 · ARNULFO MUNGUIA (assigneeUserId 89) · IN_PROGRESS · PRE_LOAD · task created 12/1 6:46:30p PT · started 12/1 6:47:32p PT · checked in 12/1 6:47:34p PT · updated 12/1 7:26:29p PT · 1 load: LOAD-5045703 (50102879, DN-3528550) at status LOADED · seal 25010944 · entry ET-1187425 · customer ORG-655875 (GURUNANDA, LLC) · door DOCK54 · dock OCCUPIED, space OCCUPIED, occupiedCustomerIds none, entry ET-1187425 · row updated 12/1 6:47:34p PT · last load task to close here: 11/30 4:37:03p PT TASK-5434451 (DANIEL BELTRAN, customer ORG-655875, CLOSED) · last receive task to close here: 11/25 3:19:21p PT TASK-5426702 (Nanci Viviana Rosas, customer ORG-585450, CLOSED)",
     anomaly: false,
   },
   {
@@ -407,7 +413,7 @@ export const doors: DoorRecord[] = [
     assignee: "DANIELA GONZALEZ (RECEIVE IN_PROGRESS)",
     customer: "ORG-655875 (GURUNANDA, LLC)",
     taskIds: ["TASK-5431033"],
-    duration: "On this door: RECEIVE 156h40m since 11/25 5:52:58p PT · TASK-5431033 · DANIELA GONZALEZ (assigneeUserId 11769) · IN_PROGRESS · DOCK · task created 11/25 4:03:22p PT · started 11/25 5:52:58p PT · checked in 11/25 7:21:12p PT · updated 11/25 7:21:12p PT · 1 receipt: RN-5011741 at status IN_PROGRESS · PO OOCU5361162 · container OOCU5361162 · reference B00420376 · appointment 11/25 4:00:00p PT · receivedStart 11/25 5:52:58p PT · entry ET-1186078 · customer ORG-655875 (GURUNANDA, LLC) · door DOCK64 · dock OCCUPIED, space EMPTY, occupiedCustomerIds none, entry ET-1186078 · row updated 12/1 3:34:41a PT · last load task to close here: no load task of any customer has closed here inside the pull window · last receive task to close here: 11/24 9:21:52p PT TASK-5429826 (DANIELA GONZALEZ, customer ORG-655875, CLOSED)",
+    duration: "On this door: RECEIVE 156h52m since 11/25 5:52:58p PT · TASK-5431033 · DANIELA GONZALEZ (assigneeUserId 11769) · IN_PROGRESS · DOCK · task created 11/25 4:03:22p PT · started 11/25 5:52:58p PT · checked in 11/25 7:21:12p PT · updated 11/25 7:21:12p PT · 1 receipt: RN-5011741 at status IN_PROGRESS · PO OOCU5361162 · container OOCU5361162 · reference B00420376 · appointment 11/25 4:00:00p PT · receivedStart 11/25 5:52:58p PT · entry ET-1186078 · customer ORG-655875 (GURUNANDA, LLC) · door DOCK64 · dock OCCUPIED, space EMPTY, occupiedCustomerIds none, entry ET-1186078 · row updated 12/1 3:34:41a PT · last load task to close here: no load task of any customer has closed here inside the pull window · last receive task to close here: 11/24 9:21:52p PT TASK-5429826 (DANIELA GONZALEZ, customer ORG-655875, CLOSED)",
     anomaly: false,
   },
   {
@@ -416,7 +422,7 @@ export const doors: DoorRecord[] = [
     assignee: "julian rios (RECEIVE IN_PROGRESS)",
     customer: "ORG-585450 (KARAKA, LLC)",
     taskIds: ["TASK-5429183"],
-    duration: "On this door: RECEIVE 168h12m since 11/25 6:20:56a PT · TASK-5429183 · julian rios (assigneeUserId 1988318610789830658) · IN_PROGRESS · DOCK · task created 11/24 9:36:39a PT · started 11/25 6:20:56a PT · checked in 11/25 8:29:41a PT · updated 11/25 11:28:21p PT · 2 receipts: RN-195876 at status IN_PROGRESS · PO POBOK0559.unis · container UNKNOWN - LCL · reference 24761549 · appointment 11/23 8:00:00a PT · receivedStart 11/25 6:20:56a PT; RN-195671 at status IN_PROGRESS · PO POBOK0347_unis2 · container UNKNOWN - LCL · reference SPR44841575 · appointment 11/24 10:00:00a PT · receivedStart 11/25 6:20:56a PT · entry ET-1185386 · customer ORG-585450 (KARAKA, LLC) · door DOCK65 · dock OCCUPIED, space EMPTY, occupiedCustomerIds none, entry ET-1187032 · row updated 12/1 12:03:38p PT · last load task to close here: no load task of any customer has closed here inside the pull window · last receive task to close here: 12/1 12:04:34p PT TASK-5434895 (Fatima Ponce, customer ORG-655875, CLOSED)",
+    duration: "On this door: RECEIVE 168h24m since 11/25 6:20:56a PT · TASK-5429183 · julian rios (assigneeUserId 1988318610789830658) · IN_PROGRESS · DOCK · task created 11/24 9:36:39a PT · started 11/25 6:20:56a PT · checked in 11/25 8:29:41a PT · updated 11/25 11:28:21p PT · 2 receipts: RN-195876 at status IN_PROGRESS · PO POBOK0559.unis · container UNKNOWN - LCL · reference 24761549 · appointment 11/23 8:00:00a PT · receivedStart 11/25 6:20:56a PT; RN-195671 at status IN_PROGRESS · PO POBOK0347_unis2 · container UNKNOWN - LCL · reference SPR44841575 · appointment 11/24 10:00:00a PT · receivedStart 11/25 6:20:56a PT · entry ET-1185386 · customer ORG-585450 (KARAKA, LLC) · door DOCK65 · dock OCCUPIED, space EMPTY, occupiedCustomerIds none, entry ET-1187032 · row updated 12/1 12:03:38p PT · last load task to close here: no load task of any customer has closed here inside the pull window · last receive task to close here: 12/1 12:04:34p PT TASK-5434895 (Fatima Ponce, customer ORG-655875, CLOSED)",
     anomaly: false,
   },
   {
@@ -470,7 +476,7 @@ export const doors: DoorRecord[] = [
     assignee: null,
     customer: null,
     taskIds: [],
-    duration: "No active task · dock OCCUPIED, space EMPTY, occupiedCustomerIds none, entry ET-1182729 · row updated 12/2 6:10:07a PT · last load task to close here: no load task of any customer has closed here inside the pull window · last receive task to close here: 11/17 12:58:36p PT TASK-5422515 (CANDY MENDEZ, customer ORG-655875, FORCE_CLOSED)",
+    duration: "No active task · dock OCCUPIED, space EMPTY, occupiedCustomerIds none, entry ET-1182729 · row updated 12/2 6:43:47a PT · last load task to close here: no load task of any customer has closed here inside the pull window · last receive task to close here: 11/17 12:58:36p PT TASK-5422515 (CANDY MENDEZ, customer ORG-655875, FORCE_CLOSED)",
     anomaly: false,
   },
   {
@@ -526,7 +532,7 @@ export const reservedDoorCount = reserved;
 
 // Bay 4 active task counts by assignee - GURUNANDA scope (the dashboard cards).
 // Source: /wms-bam/outbound/load-task/search-by-paging + /wms-bam/inbound/receive-task/search-by-paging
-// (facility-wide active pulls, matched on dockName to the 23 Bay-4 docks, 2026-12-02 06:33:16 PT).
+// (facility-wide active pulls, matched on dockName to the 23 Bay-4 docks, 2026-12-02 06:44:51 PT).
 // 8 active-status GURUNANDA tasks at Bay-4 doors: 4 LOAD + 4 RECEIVE, at
 // 8 distinct doors (DOCK50, DOCK51, DOCK52, DOCK53, DOCK54, DOCK61, DOCK64, DOCK69).
 //       ARNULFO MUNGUIA (4): assigneeUserId 89
@@ -573,7 +579,7 @@ export const activeInboundOutboundMix: MixMetric[] = [
   { label: "Inbound", count: 4, total: 8 },
 ];
 
-// --- Schedule Data (2026-12-02 06:33:16 PT) ---
+// --- Schedule Data (2026-12-02 06:44:51 PT) ---
 // Both percentages use the SAME PT calendar-day window, 2026-12-02 00:00:00 -> 2026-12-02 23:59:59.
 // That window is date-granular in WMS: scheduleDate and appointmentTime are STORED as
 // date-only values (always T00:00:00), so a day query must span the whole calendar day.
@@ -584,10 +590,11 @@ export const activeInboundOutboundMix: MixMetric[] = [
 //   Status breakdown of the 47 GURUNANDA orders scheduled for 2026-12-02 PT at this pull:
 //   PICKED 29, PLANNED 16, COMMIT_BLOCKED 1, PICKING 1.
 //   SHIPPED is the "loaded" proxy defined by the prior refreshes; it is kept for comparability.
-//   Context for this pull: it ran at 06:33:16 PT, ahead of the first appointment on the day, so
+//   Context for this pull: it ran at 06:44:51 PT, ahead of the first appointment on the day, so
 //   both numerators are genuinely zero rather than unavailable - see the header note.
 //   Facility-wide context on the same window: 30 receipt(s) scheduled, 0 received;
 //   1590 order(s) scheduled, 3 SHIPPED.
+//   Appointment cross-check (POST /wms-bam/appointment/search-by-paging, appointmentTimePeriod [2026-12-02T00:00:00, 2026-12-02T23:59:59] ISO form): 125 appointment(s) facility-wide (29 INBOUND / 96 OUTBOUND), 1 CHECKED_IN; GURUNANDA 54 (11 INBOUND / 43 OUTBOUND), 0 CHECKED_IN. Appointment-level statuses are terminal-state words (NOT_CONFIRMED / NEW / CHECKED_IN / ...), so they corroborate but do not replace the receipt/order denominators above.
 export const scheduleAvailable = true;               // 12 GURUNANDA receipt(s) scheduled - denominator is non-zero
 export const outboundScheduleAvailable = true;       // 47 GURUNANDA order(s) scheduled - denominator is non-zero
 export const scheduledInboundOrders = 12;              // receipts with appointmentTime on the 2026-12-02 PT day
@@ -604,16 +611,28 @@ export const facilityWideReceiptsReceived = 0;
 export const facilityWideLoadsCreated = 1590;
 export const facilityWideLoadsShipped = 3;
 
+// Appointment-level cross-check for the same 2026-12-02 PT window (POST /wms-bam/appointment/search-by-paging
+// with an ISO-8601 appointmentTimePeriod; the space-separated form returns 0 rows and
+// /wms-bam/appointment/search is not a POST route - it answers 405). Read-only corroboration of the
+// two schedule percentages above, never a numerator/denominator substitute:
+//   facility-wide 125 appointment(s) (29 INBOUND / 96 OUTBOUND), 1 CHECKED_IN;
+//   GURUNANDA 54 (11 INBOUND / 43 OUTBOUND), 0 CHECKED_IN.
+export const appointmentCrossCheck = {
+  window: ["2026-12-02 00:00:00","2026-12-02 23:59:59"],
+  facilityWide: { appointments: 125, inbound: 29, outbound: 96, checkedIn: 1 },
+  gurunanda: { appointments: 54, inbound: 11, outbound: 43, checkedIn: 0 },
+};
+
 // Door occupancy duration: available from task startTime where a task exists on the door,
 // has actually started and has not already ended; unavailable for task-less doors and for
 // NEW tasks with no startTime (WMS has no occupancy-start field).
 // 14 of 23 doors carry no active task at this pull, and of the 9 active tasks
 // 3 have no open-ended duration basis (no startTime, or an endTime already set),
 // so a duration exists for 6 task(s) on 6 door(s)
-// (DOCK54 11h46m (TASK-5435767), DOCK53 12h04m (TASK-5435645), DOCK52 16h50m (TASK-5435521), DOCK51 14h45m (TASK-5435518), DOCK64 156h40m (TASK-5431033), DOCK65 168h12m (TASK-5429183)), all measured to the 2026-12-02 06:33:16 PT reference.
+// (DOCK54 11h57m (TASK-5435767), DOCK53 12h16m (TASK-5435645), DOCK52 17h02m (TASK-5435521), DOCK51 14h57m (TASK-5435518), DOCK64 156h52m (TASK-5431033), DOCK65 168h24m (TASK-5429183)), all measured to the 2026-12-02 06:44:51 PT reference.
 export const doorDurationsAvailable = true;
 
-// All Bay 4 active task records (DOCK50-DOCK72, 2026-12-02 06:33:16 PT)
+// All Bay 4 active task records (DOCK50-DOCK72, 2026-12-02 06:44:51 PT)
 // 9 tasks total: 4 LOAD + 5 RECEIVE (8 GURUNANDA + 1 KARAKA, LLC). 1 is a
 // data anomaly (TASK-5090739, an OCTOBER 2025 task still open).
 export const assignments: TaskRecord[] = [
