@@ -2,15 +2,17 @@
  * Bay 4 Assignments - Authoritative Operational Data
  * Valley View Warehouse (LT_F1), DOCK50-DOCK72 (23 doors, inclusive)
  *
- * AUTHORITATIVE SNAPSHOT: 2026-12-12 6:51:55 AM PT (2026-12-12T14:51:55.776Z).
+ * AUTHORITATIVE SNAPSHOT: 2026-12-12 9:01:24 AM PT (2026-12-12T17:01:24.768Z).
  *   Live read-only WISE/WMS pull; no WMS/WISE record was created, changed or deleted.
  *   Surfaces: /wms/wms-location/search-by-paging (one `name` query per door, all 23 DOCKs);
  *   /wms-bam/outbound/load-task + /wms-bam/inbound/receive-task search-by-paging (NEW /
  *   IN_PROGRESS / EXCEPTION facility-wide, then filtered to the 23 DOCK location ids);
  *   /wms-bam/entry-ticket/search-by-paging (status "Window Checked In", paged in full - all
- *   46,655 rows of that status were scanned, 3,030 of them on the 23 Bay-4 doors); each
- *   appointment's own receipt/load status; /wms-bam/appointment/search-by-paging (2026-12-12 PT,
- *   plus 2026-12-11 and 2026-12-10 for context); /wms-bam/outbound/order/search-by-paging.
+ *   46,656 rows of that status were scanned, 3,030 of them on the 23 Bay-4 doors); each
+ *   appointment's own receipt/load status, with /wms-bam/inbound/receipt/search-by-paging
+ *   (receiptIds) and /wms-bam/outbound/load/search-by-paging (ids) used only where the
+ *   appointment payload carried no receipt / load object; /wms-bam/appointment/search-by-paging
+ *   (2026-12-12 PT, plus 2026-12-11 and 2026-12-10 for context); /wms-bam/outbound/order/search-by-paging.
  *
  * TIMESTAMP SEMANTICS - unchanged: with the `item-time-zone: America/Los_Angeles` header (what
  *   src/lib/wms-loader.ts sends) WISE returns FACILITY-LOCAL (PT) wall-clock strings with no
@@ -49,7 +51,7 @@
  *   - Assignments by assignee, all customers: 12 = ARNULFO MUNGUIA 6, DANIELA GONZALEZ 3,
  *     then daira gonzalez 1, Jorge Antonio Franco 1 and julian rios 1.
  *   - Appointments 2026-12-12 PT (facility-wide): 3 = 3 INBOUND + 0 OUTBOUND + 0 CANCEL-led.
- *     A Saturday, and the pull lands at 6:51:55 AM PT before the shift's outbound window, so the
+ *     A Saturday, and the pull lands at 9:01:24 AM PT before the shift's outbound window, so the
  *     day's schedule is almost entirely still ahead of it: all 3 inbound appointments are
  *     NOT_CONFIRMED and every receipt behind them is still IMPORTED.
  *     GURUNANDA subset: 3 = 3 IN + 0 OUT.
@@ -58,11 +60,12 @@
  *     this snapshot, so there is no denominator. 0 of 0 is published rather than a rate.
  *   - GURUNANDA: inbounds received 0 of 3; outbounds loaded 0 of 0 (not computable).
  *   - Planned GURUNANDA outbound orders (status PLANNED, re-queried): 128.
- *   - Bay-4 tasks closed on 2026-12-12 PT: 0 = 0 LOAD + 0 RECEIVE. The newest closed task on any
- *     door in the facility ends 2026-12-11 23:47 PT, so nothing has closed since midnight yet.
- *   - PULL TIMING: 6:51:55 AM PT, before the shift, so both schedule rates are pre-shift figures,
+ *   - Bay-4 tasks closed on 2026-12-12 PT: 0 = 0 LOAD + 0 RECEIVE. The full closed-task set
+ *     (22,881 LOAD + 18,722 RECEIVE facility-wide) was paged and filtered on endTime, and no task
+ *     at these 23 doors carries a 2026-12-12 PT endTime yet.
+ *   - PULL TIMING: 9:01:24 AM PT, before the shift, so both schedule rates are pre-shift figures,
  *     not results. 2026-12-11 PT (last completed day) is published as lastBookedDaySchedule for
- *     comparison: inbounds 10.3%, outbounds 88.3%.
+ *     comparison: inbounds 13.8%, outbounds 88.3%.
  *
  * NOT COMPUTABLE HERE (reported, not substituted)
  *   - % scheduled outbounds loaded for 2026-12-12 PT: zero scheduled outbound appointments at the
@@ -75,11 +78,14 @@
  *   - Door-scoped completion has no sample today: no task at these 23 doors carries a 2026-12-12 PT
  *     start time and none has closed, so the rate is published with a 0 denominator, not as 0%.
  *   - The appointment list's own date filter is a no-op (a from/to filter still returns the whole
- *     table), so each day was located by binary-searching the appointmentTime-sorted list
- *     (index 401..403 of 51,859 rows for 2026-12-12 PT).
+ *     table), so each day was located by binary-searching the appointmentTime-sorted list.
  *   - The entry-ticket endpoint accepts no dock filter (dockIds / dockId / dockIdList are all
- *     ignored and still return all 46,655 rows), so the full "Window Checked In" population was
+ *     ignored and still return all 46,656 rows), so the full "Window Checked In" population was
  *     paged 24 times at 2,000 rows and filtered client side to the 23 Bay-4 dock names.
+ *   - /wms-bam/inbound/receipt/search-by-paging ignores `ids` / `appointmentIds` but honours
+ *     `receiptIds`; /wms-bam/outbound/load/search-by-paging honours `ids`. Those were used only to
+ *     fill appointments whose own payload carried no receipt / load object, never to infer a
+ *     status that WISE did not return. 0 appointments were left unresolved on any of the 3 days.
  *
  * RE-CHECKED IN THIS PULL
  *   - "Guru live out / in assign to Arnuflo" filter re-verified: NOT a stored WISE task name (no WMS
@@ -91,13 +97,15 @@
  *     `occupiedCustomerIds`. `/wms-bam/location/dock/search-by-paging` returns the dock rows
  *     without those fields (they read undefined), so it can NOT be used for the flag rule.
  *     Read here: 17 OCCUPIED + 2 RESERVED + 4 AVAILABLE = 23. The 2 RESERVED doors are DOCK50 and
- *     DOCK56, confirmed on three re-reads (6:47, 6:51 and 6:56 AM PT).
+ *     DOCK56.
  *   - A ticket counts as registered to a door only when the ticket's OWN dock field matches. The
- *     dock-master `entryId` link is wrong on 2 doors at this snapshot (DOCK57 -> DOCK59's ticket
- *     ET-1192638, DOCK71 -> DOCK63's ticket ET-1182729); those doors were read from their own
- *     tickets instead. On DOCK50 (ET-1192518), DOCK56 (ET-1192494) and DOCK58 (ET-1192489) the
+ *     dock-master `entryId` link is wrong on DOCK57 (-> DOCK59's ticket ET-1192638) and DOCK71
+ *     (-> DOCK63's ticket ET-1182729); those doors were read from their own tickets instead. On
+ *     DOCK50 (ET-1192518), DOCK56 (ET-1192494), DOCK58 (ET-1192489) and DOCK65 (ET-1190622) the
  *     dock-master entryId is not among that door's currently checked-in tickets (checked out), so
  *     the link points at nothing live.
+ *   - Load status casing is mixed in WISE ("Shipped" / "SHIPPED", "Loaded" / "LOADED"), so every
+ *     status comparison is upper-cased before matching.
  *
  * KNOWN ANOMALIES (kept visible, never excluded from a count; 13 doors flagged:
  *   DOCK50, DOCK57, DOCK58, DOCK59, DOCK60, DOCK61, DOCK62, DOCK63, DOCK66, DOCK69, DOCK70,
@@ -111,12 +119,21 @@
  *   - Two live tickets on one door: DOCK69 (ET-1192740 checked in 2026-12-11 22:48, ET-1162686
  *     checked in 2026-09-30 10:46).
  *   - Long-running live ticket, counted occupied by the rule but flagged as data hygiene:
- *     DOCK69 72d 20h 5m since 2026-09-30 10:46. DOCK65 (17d 21h 15m) and DOCK58 (7d 22h 6m) are
+ *     DOCK69 72d 22h 15m since 2026-09-30 10:46. DOCK65 (17d 23h 25m) and DOCK58 (8d 0h 16m) are
  *     aged but below the 30-day flagging threshold.
  *   - 3,019 of the 3,030 tickets on these 23 doors are still "Window Checked In" although their
  *     work is closed - tickets are routinely never checked out.
  *   - DOCK50 carries TASK-5090739 (RECEIVE, daira gonzalez) started 2025-10-21 and still
  *     IN_PROGRESS although its receipt already reads CLOSED - over a year stale.
+ *
+ * LIVE DRIFT SINCE THE 6:51 AM PT PULL (why two figures moved)
+ *   - 2026-12-11 PT inbound receipts: one receipt moved IN_PROGRESS -> CLOSED between the two
+ *     pulls, so the strict last-completed-day inbound rate is now 4 of 29 = 13.8% (it read 3 of 29
+ *     = 10.3% at 6:51 AM). The including-IN_PROGRESS figure is unchanged at 13 of 29 = 44.8%,
+ *     which is the cross-check that the method did not change - only the data did.
+ *   - DOCK51 ticket count 170 -> 171 and its occupancy duration 21h 39m -> 23h 49m; all other door
+ *     statuses, task counts, assignee counts and today's appointment figures reproduce the 6:51 AM
+ *     snapshot exactly.
  *
  * Do NOT fabricate, estimate, or guess any metric.
  */
@@ -228,8 +245,8 @@ export interface GrazaCombinedDispatchData {
 export const TOTAL_DOORS = 23;
 
 export const snapshotAsOf = {
-  utc: "2026-12-12T14:51:55.776Z",
-  localPT: "2026-12-12 6:51:55 AM PT",
+  utc: "2026-12-12T17:01:24.768Z",
+  localPT: "2026-12-12 9:01:24 AM PT",
   dayPT: "2026-12-12",
   source: "live read-only WISE/WMS pull",
 } as const;
@@ -253,19 +270,19 @@ export const doors: DoorRecord[] = [
     duration: "No live occupancy (open work with no checked-in ticket) - dock RESERVED, space OCCUPIED - 1 open task: TASK-5090739 daira gonzalez RECEIVE IN_PROGRESS - 174 stale tickets - dock-master entryId ET-1192518 is not among this door's checked-in tickets - ANOMALY: open work with no checked-in ticket",
     anomaly: true },
   { door: "DOCK51", status: "Occupied", assignee: "ARNULFO MUNGUIA (LOAD IN_PROGRESS)", customer: "GURUNANDA, LLC", taskIds: ["TASK-5445095"],
-    duration: "21h 39m occupied (entry ET-1192251 window check-in 2026-12-11 09:12 PT) - dock OCCUPIED, space OCCUPIED - 1 open task: TASK-5445095 ARNULFO MUNGUIA LOAD IN_PROGRESS - 170 stale tickets",
+    duration: "23h 49m occupied (entry ET-1192251 window check-in 2026-12-11 09:12 PT) - dock OCCUPIED, space OCCUPIED - 1 open task: TASK-5445095 ARNULFO MUNGUIA LOAD IN_PROGRESS - 170 stale tickets",
     anomaly: false },
   { door: "DOCK52", status: "Occupied", assignee: "ARNULFO MUNGUIA (LOAD IN_PROGRESS)", customer: "GURUNANDA, LLC", taskIds: ["TASK-5445734"],
-    duration: "14h 16m occupied (entry ET-1192618 window check-in 2026-12-11 16:35 PT) - dock OCCUPIED, space EMPTY - 1 open task: TASK-5445734 ARNULFO MUNGUIA LOAD IN_PROGRESS - 215 stale tickets",
+    duration: "16h 26m occupied (entry ET-1192618 window check-in 2026-12-11 16:35 PT) - dock OCCUPIED, space EMPTY - 1 open task: TASK-5445734 ARNULFO MUNGUIA LOAD IN_PROGRESS - 215 stale tickets",
     anomaly: false },
   { door: "DOCK53", status: "Occupied", assignee: "ARNULFO MUNGUIA (LOAD IN_PROGRESS)", customer: "GURUNANDA, LLC", taskIds: ["TASK-5445709"],
-    duration: "15h 7m occupied (entry ET-1192590 window check-in 2026-12-11 15:44 PT) - dock OCCUPIED, space OCCUPIED - 1 open task: TASK-5445709 ARNULFO MUNGUIA LOAD IN_PROGRESS - 210 stale tickets",
+    duration: "17h 17m occupied (entry ET-1192590 window check-in 2026-12-11 15:44 PT) - dock OCCUPIED, space OCCUPIED - 1 open task: TASK-5445709 ARNULFO MUNGUIA LOAD IN_PROGRESS - 210 stale tickets",
     anomaly: false },
   { door: "DOCK54", status: "Occupied", assignee: "ARNULFO MUNGUIA (LOAD IN_PROGRESS)", customer: "GURUNANDA, LLC", taskIds: ["TASK-5445265"],
-    duration: "19h 56m occupied (entry ET-1192349 window check-in 2026-12-11 10:55 PT) - dock OCCUPIED, space OCCUPIED - 1 open task: TASK-5445265 ARNULFO MUNGUIA LOAD IN_PROGRESS - 237 stale tickets",
+    duration: "22h 6m occupied (entry ET-1192349 window check-in 2026-12-11 10:55 PT) - dock OCCUPIED, space OCCUPIED - 1 open task: TASK-5445265 ARNULFO MUNGUIA LOAD IN_PROGRESS - 237 stale tickets",
     anomaly: false },
   { door: "DOCK55", status: "Occupied", assignee: "ARNULFO MUNGUIA (LOAD IN_PROGRESS)", customer: "GURUNANDA, LLC", taskIds: ["TASK-5445706"],
-    duration: "15h 16m occupied (entry ET-1192576 window check-in 2026-12-11 15:34 PT) - dock OCCUPIED, space OCCUPIED - 1 open task: TASK-5445706 ARNULFO MUNGUIA LOAD IN_PROGRESS - 240 stale tickets",
+    duration: "17h 26m occupied (entry ET-1192576 window check-in 2026-12-11 15:34 PT) - dock OCCUPIED, space OCCUPIED - 1 open task: TASK-5445706 ARNULFO MUNGUIA LOAD IN_PROGRESS - 240 stale tickets",
     anomaly: false },
   { door: "DOCK56", status: "Reserved", assignee: null, customer: null, taskIds: [],
     duration: "No live occupancy (ticket open / work closed) - dock RESERVED, space OCCUPIED - 0 open task(s) - 218 stale tickets - dock-master entryId ET-1192494 is not among this door's checked-in tickets",
@@ -274,7 +291,7 @@ export const doors: DoorRecord[] = [
     duration: "No live occupancy (ticket open / work closed) - dock OCCUPIED, space OCCUPIED - 0 open task(s) - 186 stale tickets - dock-master entryId ET-1192638 is registered to DOCK59, not this door - ANOMALY: flag OCCUPIED with no live job; dock-master entryId on another door's ticket",
     anomaly: true },
   { door: "DOCK58", status: "Occupied", assignee: "ARNULFO MUNGUIA (RECEIVE IN_PROGRESS)", customer: "KARAKA, LLC", taskIds: ["TASK-5438792"],
-    duration: "7d 22h 6m occupied (entry ET-1188647 window check-in 2026-12-04 08:45 PT) - dock AVAILABLE, space OCCUPIED - 1 open task: TASK-5438792 ARNULFO MUNGUIA RECEIVE IN_PROGRESS - 141 stale tickets - dock-master entryId ET-1192489 is not among this door's checked-in tickets - ANOMALY: live occupancy while dockStatus reads AVAILABLE",
+    duration: "8d 0h 16m occupied (entry ET-1188647 window check-in 2026-12-04 08:45 PT) - dock AVAILABLE, space OCCUPIED - 1 open task: TASK-5438792 ARNULFO MUNGUIA RECEIVE IN_PROGRESS - 141 stale tickets - dock-master entryId ET-1192489 is not among this door's checked-in tickets - ANOMALY: live occupancy while dockStatus reads AVAILABLE",
     anomaly: true },
   { door: "DOCK59", status: "Available", assignee: null, customer: null, taskIds: [],
     duration: "No live occupancy (ticket open / work closed) - dock OCCUPIED, space EMPTY - 0 open task(s) - 99 stale tickets - ANOMALY: flag OCCUPIED with no live job",
@@ -283,7 +300,7 @@ export const doors: DoorRecord[] = [
     duration: "No live occupancy (ticket open / work closed) - dock OCCUPIED, space EMPTY - 0 open task(s) - 124 stale tickets - ANOMALY: flag OCCUPIED with no live job",
     anomaly: true },
   { door: "DOCK61", status: "Occupied", assignee: "DANIELA GONZALEZ (RECEIVE IN_PROGRESS)", customer: "GURUNANDA, LLC", taskIds: ["TASK-5443625"],
-    duration: "2d 15h 22m occupied (entry ET-1191293 window check-in 2026-12-09 15:29 PT) - dock AVAILABLE, space EMPTY - 1 open task: TASK-5443625 DANIELA GONZALEZ RECEIVE IN_PROGRESS - 89 stale tickets - ANOMALY: live occupancy while dockStatus reads AVAILABLE",
+    duration: "2d 17h 32m occupied (entry ET-1191293 window check-in 2026-12-09 15:29 PT) - dock AVAILABLE, space EMPTY - 1 open task: TASK-5443625 DANIELA GONZALEZ RECEIVE IN_PROGRESS - 89 stale tickets - ANOMALY: live occupancy while dockStatus reads AVAILABLE",
     anomaly: true },
   { door: "DOCK62", status: "Available", assignee: null, customer: null, taskIds: [],
     duration: "No live occupancy (ticket open / work closed) - dock OCCUPIED, space EMPTY - 0 open task(s) - 99 stale tickets - ANOMALY: flag OCCUPIED with no live job",
@@ -295,19 +312,19 @@ export const doors: DoorRecord[] = [
     duration: "No live occupancy (ticket open / work closed) - dock AVAILABLE, space EMPTY - 0 open task(s) - 104 stale tickets",
     anomaly: false },
   { door: "DOCK65", status: "Occupied", assignee: "julian rios (RECEIVE IN_PROGRESS)", customer: "KARAKA, LLC", taskIds: ["TASK-5429183"],
-    duration: "17d 21h 15m occupied (entry ET-1185386 window check-in 2026-11-24 09:36 PT) - dock OCCUPIED, space EMPTY - 1 open task: TASK-5429183 julian rios RECEIVE IN_PROGRESS - 119 stale tickets",
+    duration: "17d 23h 25m occupied (entry ET-1185386 window check-in 2026-11-24 09:36 PT) - dock OCCUPIED, space EMPTY - 1 open task: TASK-5429183 julian rios RECEIVE IN_PROGRESS - 119 stale tickets - dock-master entryId ET-1190622 is not among this door's checked-in tickets",
     anomaly: false },
   { door: "DOCK66", status: "Available", assignee: null, customer: null, taskIds: [],
     duration: "No live occupancy (ticket open / work closed) - dock OCCUPIED, space EMPTY - 0 open task(s) - 101 stale tickets - ANOMALY: flag OCCUPIED with no live job",
     anomaly: true },
   { door: "DOCK67", status: "Occupied", assignee: "DANIELA GONZALEZ (RECEIVE IN_PROGRESS)", customer: "GURUNANDA, LLC", taskIds: ["TASK-5445794"],
-    duration: "12h 38m occupied (entry ET-1192659 window check-in 2026-12-11 18:13 PT) - dock OCCUPIED, space EMPTY - 1 open task: TASK-5445794 DANIELA GONZALEZ RECEIVE IN_PROGRESS - 104 stale tickets",
+    duration: "14h 48m occupied (entry ET-1192659 window check-in 2026-12-11 18:13 PT) - dock OCCUPIED, space EMPTY - 1 open task: TASK-5445794 DANIELA GONZALEZ RECEIVE IN_PROGRESS - 104 stale tickets",
     anomaly: false },
   { door: "DOCK68", status: "Available", assignee: null, customer: null, taskIds: [],
     duration: "No live occupancy (ticket open / work closed) - dock AVAILABLE, space EMPTY - 0 open task(s) - 84 stale tickets",
     anomaly: false },
   { door: "DOCK69", status: "Occupied", assignee: "DANIELA GONZALEZ (RECEIVE IN_PROGRESS) + Jorge Antonio Franco (RECEIVE NEW)", customer: "GURUNANDA, LLC", taskIds: ["TASK-5445838", "TASK-5381972"],
-    duration: "72d 20h 5m occupied (entry ET-1162686 window check-in 2026-09-30 10:46 PT) - dock OCCUPIED, space EMPTY - 2 open tasks: TASK-5445838 DANIELA GONZALEZ RECEIVE IN_PROGRESS; TASK-5381972 Jorge Antonio Franco RECEIVE NEW - 2 live tickets: ET-1192740 (2026-12-11 22:48), ET-1162686 (2026-09-30 10:46) - 69 stale tickets - ANOMALY: two live tickets on the door; live ticket aged 72d 20h 5m (data hygiene); still counted occupied by the stated rule",
+    duration: "72d 22h 15m occupied (entry ET-1162686 window check-in 2026-09-30 10:46 PT) - dock OCCUPIED, space EMPTY - 2 open tasks: TASK-5445838 DANIELA GONZALEZ RECEIVE IN_PROGRESS; TASK-5381972 Jorge Antonio Franco RECEIVE NEW - 2 live tickets: ET-1192740 (2026-12-11 22:48), ET-1162686 (2026-09-30 10:46) - 69 stale tickets - ANOMALY: two live tickets on the door; live ticket aged 72d 22h 15m (data hygiene); still counted occupied by the stated rule",
     anomaly: true },
   { door: "DOCK70", status: "Available", assignee: null, customer: null, taskIds: [],
     duration: "No live occupancy (ticket open / work closed) - dock OCCUPIED, space EMPTY - 0 open task(s) - 63 stale tickets - ANOMALY: flag OCCUPIED with no live job",
@@ -407,7 +424,7 @@ export const appointmentDayContext = {
     "2026-12-11": { inbound: 29, outbound: 111, total: 140 },
     "2026-12-10": { inbound: 31, outbound: 125, total: 156 },
   },
-  note: "2026-12-11 (140 rows) and 2026-12-10 (156 rows) were re-read by this pull, not carried forward. 2026-12-12 PT is a Saturday and the pull lands at 6:51:55 AM PT, before the shift: 3 inbound appointments, no outbound appointments yet.",
+  note: "2026-12-11 (140 rows) and 2026-12-10 (156 rows) were re-read by this pull, not carried forward. 2026-12-12 PT is a Saturday and the pull lands at 9:01:24 AM PT, before the shift: 3 inbound appointments, no outbound appointments yet.",
 } as const;
 
 // Mix of the 12 ACTIVE Bay-4 tasks (door-scoped, physical): 5 LOAD (outbound) + 7 RECEIVE (inbound).
@@ -448,17 +465,20 @@ export const bay4ScopedScheduleRateNote =
   "Not computable: appointments carry no dock/bay field, and preCheckNo -> entry ticket -> dockId resolves only a handful of rows. No Bay-4 percentage is asserted.";
 
 // Last completed operating day (2026-12-11 PT) - re-read by this pull. Its own object so it can
-// never be mistaken for today's rate.
+// never be mistaken for today's rate. One receipt behind these 29 inbound appointments moved
+// IN_PROGRESS -> CLOSED between the 6:51 AM and 9:01 AM PT pulls, which is why the strict count is
+// 4 here (it read 3 at 6:51 AM); the including-IN_PROGRESS count is unchanged at 13, and the
+// outbound rate is unchanged at 98 of 111.
 export const lastBookedDaySchedule = {
   dayPT: "2026-12-11",
   inboundOrders: 29,
-  inboundReceived: 3,
-  pctInboundReceived: 10.3,
-  inboundStatusBreakdown: {"IMPORTED": 13, "IN_PROGRESS": 10, "OPEN": 3, "CLOSED": 2, "TASK_COMPLETED": 1},
+  inboundReceived: 4,
+  pctInboundReceived: 13.8,
+  inboundStatusBreakdown: {"IMPORTED": 13, "IN_PROGRESS": 9, "OPEN": 3, "CLOSED": 3, "TASK_COMPLETED": 1},
   outboundOrders: 111,
   outboundLoaded: 98,
   pctOutboundLoaded: 88.3,
-  note: "re-read on 2026-12-12 6:51:55 AM PT - inbound 3 of 29 = 10.3% strict (13 of 29 = 44.8% including IN_PROGRESS), outbound 98 of 111 = 88.3%",
+  note: "re-read on 2026-12-12 9:01:24 AM PT - inbound 4 of 29 = 13.8% strict (13 of 29 = 44.8% including IN_PROGRESS), outbound 98 of 111 = 88.3%",
 } as const;
 export const lastBookedDayScheduleRederived = true;
 
@@ -519,7 +539,7 @@ export const doorScopedCompletion = {
     pctClosed: receiveStartedToday ? Math.round((receiveStartedTodayClosed / receiveStartedToday) * 1000) / 10 : null,
     reason: "no receive task at these doors carries a 2026-12-12 PT start time, so the denominator is zero",
   },
-  reason: "no sample yet: the snapshot is 6:51:55 AM PT on 2026-12-12 and no task start and no closure is recorded at these 23 doors on the day; published with its zero denominators rather than as a 0% rate",
+  reason: "no sample yet: the snapshot is 9:01:24 AM PT on 2026-12-12 and no task start and no closure is recorded at these 23 doors on the day; published with its zero denominators rather than as a 0% rate",
 };
 
 // Closed GURUNANDA tasks at Bay-4 docks, ALL TIME. NOT re-derived by this pull (the reachable
@@ -552,14 +572,14 @@ export const namedTaskResolution = {
   gurunandaLiveBay4Load: 5,
   gurunandaLiveBay4Receive: 5,
   gurunandaLiveBay4Total: 10,
-  note: "No WMS field stores a YMS task name, so no count is asserted against the literal name. The filter above is the documented interpretation and every row it matches is listed by task id. Arnulfo's other live Bay-4 task (TASK-5438792 DOCK58) belongs to KARAKA, LLC and sits outside the GURUNANDA scope. No Bay-4 task closed on 2026-12-12 PT before this 6:51:55 AM PT snapshot - the newest closure anywhere on these doors ends 2026-12-11 23:47 PT - so the named filter's transaction count for the day is 5 = 5 live + 0 closed.",
+  note: "No WMS field stores a YMS task name, so no count is asserted against the literal name. The filter above is the documented interpretation and every row it matches is listed by task id. Arnulfo's other live Bay-4 task (TASK-5438792 DOCK58) belongs to KARAKA, LLC and sits outside the GURUNANDA scope. No Bay-4 task closed on 2026-12-12 PT before this 9:01:24 AM PT snapshot (the full closed-task set was paged and filtered on endTime and nothing ends today), so the named filter's transaction count for the day is 5 = 5 live + 0 closed.",
 };
 
 // Door occupancy duration is available for every live-occupied door that carries a checked-in entry
 // ticket (10 of 10). Ticket-open/work-closed doors carry no occupancy duration.
 export const doorDurationsAvailable = true;
 
-// All 12 active Bay-4 task records (DOCK50-DOCK72) read at 2026-12-12 6:51:55 AM PT: 5 LOAD + 7
+// All 12 active Bay-4 task records (DOCK50-DOCK72) read at 2026-12-12 9:01:24 AM PT: 5 LOAD + 7
 // RECEIVE (10 GURUNANDA + 2 other customer). Anomalies on these rows are kept in place and flagged,
 // never dropped or reassigned.
 export const assignments: TaskRecord[] = [
