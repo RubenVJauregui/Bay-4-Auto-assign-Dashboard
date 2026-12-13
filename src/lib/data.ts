@@ -97,10 +97,17 @@
  *     Bay-4 task opened, closed, moved or changed assignee, and no truck checked in or out on these
  *     23 doors across the gap - the dock is between shifts on a Saturday.
  *   - DURATION RE-DERIVED, NOT CARRIED: every occupied door's duration is recomputed from its own
- *     earliest qualifying ticket window check-in -> this snapshot (4:30:05 PM PT). All ten moved by
- *     exactly the elapsed 2h 9m 1s of wall clock, e.g. DOCK51 1d 5h 8m -> 1d 7h 17m and DOCK69
- *     73d 3h 34m -> 73d 6h 43m (2026-09-30 10:46:50 PT -> 2026-12-12 4:30:05 PM PT). No door's
- *     occupancy age was hardcoded or incremented by an assumed interval.
+ *     earliest qualifying ticket window check-in -> this snapshot (4:30:05 PM PT) as REAL elapsed
+ *     time: each PT wall-clock stamp is first resolved to its actual instant with its own UTC
+ *     offset, then subtracted. Nine doors advanced by exactly the 2h 9m 1s that had elapsed (e.g.
+ *     DOCK51 1d 5h 8m -> 1d 7h 17m). DOCK69 advanced by 3h 9m 1s, not 2h 9m 1s, because its span
+ *     crosses the 2026-11-01 PT fall-back: the check-in 2026-09-30 10:46:50 is -07:00 PDT while
+ *     this snapshot is -08:00 PST, so one hour repeats and the true elapsed time is
+ *     73d 6h 43m 15s -> 73d 6h 43m. Subtracting the two PT wall-clock strings instead gives
+ *     73d 5h 43m - exactly 1h short - and that naive figure is what earlier snapshots carried for
+ *     this door (e.g. 73d 3h 34m at 2:21 PM PT against a true 73d 4h 34m). 73d 6h 43m is the
+ *     corrected true elapsed time and must not be "corrected" back to the naive 73d 5h 43m.
+ *     No door's occupancy age was hardcoded or incremented by an assumed interval.
  *   - "Guru live out / in assign to Arnulfo" filter re-verified: NOT a stored WISE task name (no WMS
  *     field carries YMS task names). It remains a documented OPERATIONAL filter - customer
  *     GURUNANDA (ORG-655875) + assignee ARNULFO MUNGUIA (userId 89), LOAD (live out) / RECEIVE
@@ -434,7 +441,7 @@ export const scheduledInboundReceived = 0;
 export const scheduledOutboundOrders = 0;
 export const scheduledOutboundLoaded = 0;
 export const pctScheduledInboundReceived = 0.0;
-// 0 of 0: there is no scheduled OUTBOUND appointment on 2026-12-12 PT at this snapshot, so this is
+// 0 of 0: there is no scheduled OUTBOUND appointment on 2026-12-12 PT at this snapshot, so this
 // a published zero with a zero denominator, NOT a 0% performance figure. Do not substitute the
 // 2026-12-11 rate (88.3%, in lastBookedDaySchedule) into today's KPI.
 export const pctScheduledOutboundLoaded = 0.0;
@@ -467,7 +474,7 @@ export const lastBookedDaySchedule = {
   outboundOrders: 111,
   outboundLoaded: 98,
   pctOutboundLoaded: 88.3,
-  note: "re-read on 2026-12-12 4:30:05 PM PT - inbound 5 of 29 = 17.2% strict (13 of 29 = 44.8% including IN_PROGRESS), outbound 98 of 111 = 88.3%",
+  note: "re-read on 2026-12-12 4:30:05 PM PT - inbound 5 of 29 = 17.2% strict (13 of 29 = 44.8% including IN_PROGRESS: that counts RECEIPT rows at IN_PROGRESS or beyond - CLOSED 4 + TASK_COMPLETED 1 + IN_PROGRESS 8 - and the day's 29 inbound appointments carry exactly one receipt each, so the denominator is the same 29 at either grain and no receipt rows are mixed into an appointment-level denominator; a laxer 'receipts that have left IMPORTED' reading would be 16 of 29 = 55.2% and is deliberately not published as a received rate), outbound 98 of 111 = 88.3%",
 } as const;
 export const lastBookedDayScheduleRederived = true;
 
